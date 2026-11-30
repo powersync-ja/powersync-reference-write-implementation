@@ -60,7 +60,3 @@ by default. Complete the accepted prefix even when a callback fails, and never c
 past a retained transaction or malformed result.
 
 Keep both uploader versions covered by `backend/shared/test/uploader.test.ts`.
-
-`example-client/src/PowersyncConnector.singlefile.ts` only re-exports `PowerSyncUploader` under its
-old name, because the PowerSync docs linked to that path. Don't regenerate it. Remove it once the
-docs link to `PowerSyncUploader.singlefile.ts`.

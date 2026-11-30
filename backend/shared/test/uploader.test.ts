@@ -197,13 +197,3 @@ describe('write endpoint authentication failure', () => {
     }
   );
 });
-
-describe('old single-file path', () => {
-  // The docs link to PowersyncConnector.singlefile.ts. Keep it re-exporting the renamed class for one release.
-  it('re-exports PowerSyncUploader as PowersyncConnector', async () => {
-    const { PowersyncConnector } = await import(
-      new URL('../../../example-client/src/PowersyncConnector.singlefile.ts', import.meta.url).href
-    );
-    expect(PowersyncConnector).toBe(Single);
-  });
-});

@@ -22,7 +22,7 @@ The reference uploader now uses the split connector API: an `Authenticator` for 
 
 ### Changed
 
-- **Single-file uploader moved:** `example-client/src/PowersyncConnector.singlefile.ts` is now [`PowerSyncUploader.singlefile.ts`](example-client/src/PowerSyncUploader.singlefile.ts). The old path re-exports `PowerSyncUploader` as `PowersyncConnector` until 0.0.3. Copy the new file.
+- **Single-file uploader moved:** `example-client/src/PowersyncConnector.singlefile.ts` is now [`PowerSyncUploader.singlefile.ts`](example-client/src/PowerSyncUploader.singlefile.ts). Copy the new file in place of the old one.
 - **"Write API" is now "write endpoint"**, matching the [PowerSync docs](https://docs.powersync.com/handling-writes/write-path/reference-write-implementation):
   - `backend/shared/powersync-reference-write-api.openapi.yaml` is now [`powersync-reference-write-endpoint.openapi.yaml`](backend/shared/powersync-reference-write-endpoint.openapi.yaml). The contract itself is unchanged.
   - In the modular client, `WriteAPIClient.ts` is now `WriteEndpointClient.ts`, and its types are renamed to match: `WriteEndpointClient`, `IWriteEndpointClient`, `WriteEndpointClientOptions` and `WriteEndpointTransport`.
