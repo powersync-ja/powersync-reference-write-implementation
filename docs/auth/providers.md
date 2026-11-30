@@ -62,4 +62,4 @@ check, any token from your Clerk instance would be valid. Tokens with a missing 
 
 With session tokens for writes, use two authenticators: pass `connect()` one whose
 `resolveCredentials()` returns `clerk.session.getToken({ template: '<name>' })`, and pass the
-uploader one that returns `clerk.session.getToken()`. Give each its own token cache.
+uploader one that returns `clerk.session.getToken()`. If you cache the tokens, give each authenticator its own cache.

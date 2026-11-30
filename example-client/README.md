@@ -119,9 +119,10 @@ const uploader = new PowerSyncUploader({ authenticator });
 await db.connect({ powerSyncEndpoint: POWERSYNC_URL, authenticator, upload: uploader.upload });
 ```
 
-The SDK isn't guaranteed to cache tokens from an `Authenticator`. Cache the token in
-`resolveCredentials()` and clear the cache in `invalidateCredentials()`, as in the demo above. `resolveCredentials()` returns only the token,
-so drop any `expiresAt`.
+The SDK can call `resolveCredentials()` on every connection or request. If the token comes from
+your backend, as `fetchCredentials()` usually did, cache it in `resolveCredentials()` and clear the
+cache in `invalidateCredentials()`, as in the demo above. `resolveCredentials()` returns only the
+token, so drop any `expiresAt`.
 
 ## Authentication
 
@@ -136,9 +137,12 @@ The uploader takes write tokens from the authenticator you pass it. Each write r
 authenticator; see [Supabase and Clerk](../docs/auth/providers.md). If writes need a different
 token from sync, pass the uploader a second authenticator, keeping the same user ID in both tokens.
 
-Cache the token in your authenticator even if your provider SDK refreshes sessions itself, and
-clear the cache in `invalidateCredentials()`. The next `resolveCredentials()` call then gets the
-provider's current token. For Supabase, see
+After `invalidateCredentials()`, the next `resolveCredentials()` call must return a new token. If
+the token comes from your backend, cache it and clear the cache in `invalidateCredentials()`. If
+your provider SDK stores and refreshes the token, return that token instead, and ask the provider
+to refresh it in `invalidateCredentials()`. See
+[When `resolveCredentials()` is Called](https://docs.powersync.com/configuration/app-backend/client-side-integration#when-resolvecredentials-is-called).
+For Supabase, see
 [Using Supabase Auth](../backend/supabase/README.md#using-supabase-auth).
 
 The modular transport's token callback is `getAuthToken`; its timeout option is `timeoutMs`.

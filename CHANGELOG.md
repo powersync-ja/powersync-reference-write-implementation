@@ -18,7 +18,7 @@ The reference uploader now uses the split connector API: an `Authenticator` for 
   await db.connect({ powerSyncEndpoint, authenticator, upload: uploader.upload });
   ```
 
-  Move your `fetchCredentials()` into an `Authenticator`. `resolveCredentials()` returns only the token, so drop any `expiresAt`. The SDK isn't guaranteed to cache tokens from an `Authenticator`, so cache the token in `resolveCredentials()` and clear it in `invalidateCredentials()`. See [Migrating from a Backend Connector](example-client/README.md#migrating-from-a-backend-connector).
+  Move your `fetchCredentials()` into an `Authenticator`. `resolveCredentials()` returns only the token, so drop any `expiresAt`. The SDK can call `resolveCredentials()` on every connection or request, so cache a token from your backend and clear the cache in `invalidateCredentials()`. If your auth library stores and refreshes the token, return that token instead and ask the library to refresh it in `invalidateCredentials()`. See [Migrating from a Backend Connector](example-client/README.md#migrating-from-a-backend-connector).
 
 ### Changed
 
