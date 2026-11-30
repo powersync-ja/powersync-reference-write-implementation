@@ -1,14 +1,14 @@
 import createClient from 'openapi-fetch';
 import type { paths } from '../../generated/api';
-import type { WriteAPITransport } from './WriteAPIClient';
+import type { WriteEndpointTransport } from './WriteEndpointClient';
 
 export interface OpenAPIClient {
-  transport: WriteAPITransport;
+  transport: WriteEndpointTransport;
 }
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
-/** Thrown when the write API rejects a request as unauthenticated/unauthorized (401/403). */
+/** Thrown when the write endpoint rejects a request as unauthenticated/unauthorized (401/403). */
 export class AuthenticationError extends Error {
   constructor(message: string) {
     super(message);

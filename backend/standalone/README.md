@@ -21,7 +21,7 @@ tests use Node.js 24 and pnpm 9.
    `backend/standalone/config/powersync-config.json`, or set `AUTH_MODE=env` and your provider's
    issuer, audience, and JWKS URL. See [authentication setup](../../docs/auth/setup.md) for
    required settings and [development tokens](../../docs/auth/development-tokens.md) for
-   trying the write API without an auth provider.
+   trying the write endpoint without an auth provider.
 3. Add your application's write permissions in [authorizer.ts](src/auth/authorizer.ts).
    **The default authorizer allows all authenticated writes.** See
    [authorization](../../docs/auth/authorization.md) for implementing checks.
@@ -31,16 +31,16 @@ tests use Node.js 24 and pnpm 9.
    docker compose up --build
    ```
 
-The Express backend listens at `http://localhost:6060`. Copy a client connector from
-[example-client](../../example-client/README.md) into your app and configure its write API
+The Express backend listens at `http://localhost:6060`. Copy a reference uploader from
+[example-client](../../example-client/README.md) into your app and configure its write endpoint
 base URL, PowerSync instance URL, and token retrieval. Use an Express backend address reachable from
 the client device.
 
 ## Write processing and customization
 
-The client connector sends queued transactions to `POST /api/data`. The Express backend validates the request,
+The reference uploader sends queued transactions to `POST /api/data`. The Express backend validates the request,
 verifies the bearer token, and processes transactions in order, each in its own database
-transaction. See the [API contract](../shared/powersync-reference-write-api.openapi.yaml)
+transaction. See the [API contract](../shared/powersync-reference-write-endpoint.openapi.yaml)
 for request and response formats.
 
 Customize [schema mapping](../../docs/schema-mapping.md) to transform uploaded table names,

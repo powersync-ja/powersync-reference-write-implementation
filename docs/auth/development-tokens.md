@@ -1,6 +1,6 @@
 # How to use PowerSync development tokens for authentication
 
-Development tokens let you try the write API without an auth provider. PowerSync Cloud signs a
+Development tokens let you try the write endpoint without an auth provider. PowerSync Cloud signs a
 token for any user ID you choose, and it expires after 12 hours. They are for local development
 and debugging only; use a [real provider](setup.md) in production. They work with the Express
 backend. The Supabase Edge Function accepts only Supabase Auth user tokens.

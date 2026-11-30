@@ -1,7 +1,7 @@
 {
   "name": "example-client",
   "private": true,
-  "description": "Type-checks the reference connectors against the minimum supported PowerSync Web SDK. Not a runnable app.",
+  "description": "Type-checks the reference uploaders against the minimum supported PowerSync Web SDK. Not a runnable app.",
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit"

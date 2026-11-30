@@ -10,7 +10,7 @@
     "format": "prettier --write .",
     "check": "tsc -b",
     "test": "vitest run",
-    "generate-types": "openapi-typescript ./shared/powersync-reference-write-api.openapi.yaml -o shared/src/generated/api.ts && openapi-typescript ./shared/powersync-reference-write-api.openapi.yaml -o ../example-client/src/generated/api.d.ts",
+    "generate-types": "openapi-typescript ./shared/powersync-reference-write-endpoint.openapi.yaml -o shared/src/generated/api.ts && openapi-typescript ./shared/powersync-reference-write-endpoint.openapi.yaml -o ../example-client/src/generated/api.d.ts",
     "generate-edge-validator": "tsx shared/scripts/generate-edge-validator.ts"
   },
   "dependencies": {

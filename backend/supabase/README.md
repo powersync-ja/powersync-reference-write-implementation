@@ -62,9 +62,9 @@ create policy "Owners manage their lists" on public.lists
 
 > [!WARNING]
 > A write that a policy or missing grant denies returns `retryable_error` for the whole
-> transaction. The client connector keeps it queued and retries, so a mistake in a policy or grant does not
+> transaction. The reference uploader keeps it queued and retries, so a mistake in a policy or grant does not
 > lose user writes, but it blocks that user's later uploads until the write succeeds. Have your
-> client connector give up after a number of retries and dead-letter or discard the
+> copy of the uploader give up after a number of retries and dead-letter or discard the
 > transaction. The Express backend instead returns a fatal `UNAUTHORIZED` that stays queued; see
 > [error handling](../../docs/error-handling.md).
 >
@@ -124,8 +124,8 @@ A write with a signed-in user's access token returns `200` and one result per tr
 
 ## Connect a client
 
-Set the connector's backend base URL (`VITE_BACKEND_URL`, or `BACKEND_URL` in the single-file
-connector) to the function URL. The connector appends `/api/data`:
+Set the uploader's backend base URL (`VITE_BACKEND_URL`, or `BACKEND_URL` in the single-file
+uploader) to the function URL. The uploader appends `/api/data`:
 
 ```text
 https://<project-ref>.supabase.co/functions/v1/powersync-write
@@ -137,42 +137,25 @@ service-role tokens are rejected.
 Your PowerSync instance URL does not change, and your PowerSync instance must trust the same
 Supabase Auth tokens; see PowerSync's
 [Supabase Auth setup](https://docs.powersync.com/configuration/auth/supabase-auth). See
-[example-client](../../example-client/README.md) for the connector settings.
+[example-client](../../example-client/README.md) for the uploader settings.
 
-### Using Supabase Auth in the connector
+### Using Supabase Auth
 
-Use an `Authenticator` that reads the access token from your app's supabase-js client, and pass it
-to both `connect()` and the connector. The SDK isn't guaranteed to cache tokens, so cache the token
-and clear the cache in `invalidateCredentials()`. PowerSync calls `invalidateCredentials()` 30
-seconds before the token expires, and the connector calls it when the write API rejects the token.
-The next `getSession()` call then returns a valid session: in current supabase-js versions, it
-refreshes the session when it expires within 90 seconds.
+Use the Supabase authenticator from PowerSync's
+[Supabase examples](https://docs.powersync.com/configuration/app-backend/client-connection-examples#supabase).
+It gives the SDK the access token of the current Supabase session, in every PowerSync SDK. Pass it
+to both `connect()` and the uploader, so that sync and writes use the same token:
 
 ```ts
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Authenticator } from '@powersync/web';
-
-declare const supabase: SupabaseClient; // your app's client
-
-let cachedToken: string | null = null;
-
-const authenticator: Authenticator = {
-  async resolveCredentials() {
-    if (!cachedToken) {
-      const { data: { session }, error } = await supabase.auth.getSession();
-      if (!session || error) throw new Error('Not signed in to Supabase');
-      cachedToken = session.access_token;
-    }
-    return cachedToken;
-  },
-  invalidateCredentials() {
-    cachedToken = null;
-  }
-};
-
-const connector = new PowersyncConnector({ authenticator });
-await db.connect({ powerSyncEndpoint, authenticator, upload: connector.upload });
+const uploader = new PowerSyncUploader({ authenticator });
+await db.connect({ powerSyncEndpoint, authenticator, upload: uploader.upload });
 ```
+
+When the function rejects the token, the uploader calls the authenticator's
+`invalidateCredentials()`, so the next request uses the current session's token. For the full
+setup, see the Edge Function's
+[Connect Your App](https://docs.powersync.com/handling-writes/write-path/supabase-edge-function#connect-your-app)
+step in the PowerSync docs.
 
 Uploads, batching, and error handling are unchanged.
 

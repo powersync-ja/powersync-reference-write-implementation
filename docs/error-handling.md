@@ -14,7 +14,7 @@ to alter this.
 
 Postgres connection acquisition failures are classified before routing. Known transient Node
 transport failures, such as `ECONNREFUSED` and `ECONNRESET`, return `retryable_error` so the
-connector retains queued transactions during outages. Credential failures, constraints and
+uploader retains queued transactions during outages. Credential failures, constraints and
 unknown non-transient codes remain fatal. If acquisition fails, there is no client to roll
 back or release; transaction failures still attempt rollback and release the acquired client.
 
@@ -52,14 +52,14 @@ throw new FatalOperationError(
 ```
 
 Codes can be any application string. `details`
-can be any JSON value; the write API imposes no application-specific schema. Adapters attach the
+can be any JSON value; the write endpoint imposes no application-specific schema. Adapters attach the
 zero-based original operation index when a particular operation fails. Transaction-level
 failures, including commit failures, have no inferred operation index. Only include details
 that the authenticated client should receive.
 
 A `DeadLetterEntry` includes a fresh occurrence ID, ISO timestamp, full original transaction,
 verified subject, code, message, optional details and operation index. The whole transaction
-is included because the write API rejected it as a unit. A connection failure during commit can
+is included because the write endpoint rejected it as a unit. A connection failure during commit can
 leave the database outcome uncertain; investigate that outcome before replaying writes.
 The occurrence ID identifies this notification attempt, not a stable transaction deduplication key.
 
@@ -110,11 +110,11 @@ For the Express backend, set `BATCH_ON_FATAL_ERROR=stop` (default) or `skip`, th
 (recreate the container when using Docker Compose). For the Supabase Edge Function, edit
 `batchOnFatalError` in `backend/supabase/functions/powersync-write/config.ts` and redeploy.
 This policy applies only to backend-directed fatal failures; client-directed and retryable
-failures always stop the batch. The client connector cannot override it.
+failures always stop the batch. The reference uploader cannot override it.
 
-Both client connectors expose the same hook. Override it in a subclass or edit your copied
-connector. `CrudTransaction` comes from the PowerSync SDK; `ClientHandledFatalResult` is exported
-by the modular `WriteAPIClient.ts` and declared locally in the single-file connector:
+Both reference uploaders expose the same hook. Override it in a subclass or edit your copied
+uploader. `CrudTransaction` comes from the PowerSync SDK; `ClientHandledFatalResult` is exported
+by the modular `WriteEndpointClient.ts` and declared locally in the single-file uploader:
 
 ```ts
 protected async onFatalTransaction(

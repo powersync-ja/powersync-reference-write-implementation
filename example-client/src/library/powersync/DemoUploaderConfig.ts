@@ -15,7 +15,7 @@ export type DemoConfig = {
   authToken: string;
   /** `null` uploads one transaction per attempt, which is the default. */
   batching: BatchingConfig | null;
-  /** Abort a write API request that takes longer than this. */
+  /** Abort a write endpoint request that takes longer than this. */
   requestTimeoutMs: number;
 };
 

@@ -3,34 +3,34 @@
 When your PowerSync app writes data using SQL INSERT, UPDATE, or DELETE statements,
 PowerSync automatically queues these mutations and passes them to the upload callback you give `connect()`.
 
-While there are no restrictions on the implementation of the upload callback and the related write API,
-this repository provides a client connector and two implementations of the write API for most simple use cases.
+While there are no restrictions on the implementation of the upload callback and the related write endpoint,
+this repository provides a reference uploader and two implementations of the write endpoint for most simple use cases.
 It provides extension points that will allow you to customize
 the behavior to your own requirements, or you can modify it to suit your specific case.
 
-- [backend/shared/powersync-reference-write-api.openapi.yaml](backend/shared/powersync-reference-write-api.openapi.yaml) provides a simple but flexible API definition that serves as a contract between the client connector and either backend.
-- A [client connector](example-client/src/PowersyncConnector.ts) providing the upload callback handles most common workflows. It will marshal queued changes to the format specified by the API definition. A [single-file client connector](example-client/src/PowersyncConnector.singlefile.ts) is provided for ease of copy-paste.
-- The write API (`POST /api/data`) accepts queued transactions from the client connector and applies them to your source database. Choose the [standalone Express backend](backend/standalone/README.md), or, for Supabase apps, the [Supabase Edge Function](backend/supabase/README.md), which implements the same write API and enforces your existing RLS policies. Both use the [shared core](backend/shared), which contains the transaction processor and adapters for Postgres, MongoDB, MySQL, and SQL Server.
+- [backend/shared/powersync-reference-write-endpoint.openapi.yaml](backend/shared/powersync-reference-write-endpoint.openapi.yaml) provides a simple but flexible API definition that serves as a contract between the reference uploader and either backend.
+- A [reference uploader](example-client/src/PowerSyncUploader.ts) providing the upload callback handles most common workflows. It will marshal queued changes to the format specified by the API definition. A [single-file reference uploader](example-client/src/PowerSyncUploader.singlefile.ts) is provided for ease of copy-paste.
+- The write endpoint (`POST /api/data`) accepts queued transactions from the reference uploader and applies them to your source database. Choose the [standalone Express backend](backend/standalone/README.md), or, for Supabase apps, the [Supabase Edge Function](backend/supabase/README.md), which implements the same write endpoint and enforces your existing RLS policies. Both use the [shared core](backend/shared), which contains the transaction processor and adapters for Postgres, MongoDB, MySQL, and SQL Server.
 
 The green blocks are provided by this repository; click them to explore the code. Solid arrows
 show the write path, dotted arrows show shared-code dependencies and the existing sync path.
-Choose one backend to serve the write API (`POST /api/data`).
+Choose one backend to serve the write endpoint (`POST /api/data`).
 
 ```mermaid
 flowchart TB
     subgraph app["Your app"]
         sdk["PowerSync SDK<br/>Local database and upload queue"]
-        connector["Client connector<br/>upload"]
-        sdk -->|Queued local writes| connector
+        uploader["Reference uploader<br/>upload"]
+        sdk -->|Queued local writes| uploader
     end
 
-    subgraph api["Write API"]
+    subgraph api["Write endpoint"]
         express["Express backend<br/>Postgres · MongoDB · MySQL · SQL Server"]
         supabase["Supabase Edge Function<br/>Supabase Postgres · RLS"]
     end
 
-    connector -->|POST /api/data| express
-    connector -->|POST /api/data| supabase
+    uploader -->|POST /api/data| express
+    uploader -->|POST /api/data| supabase
     express -->|Write transactions| db["Your source database"]
     supabase -->|Write transactions with RLS| db
 
@@ -42,19 +42,19 @@ flowchart TB
 
     classDef supplied fill:#f0fdf4,stroke:#15803d,color:#14532d,stroke-width:2px
     classDef existing fill:#f8fafc,stroke:#64748b,color:#0f172a
-    class connector,express,supabase,core supplied
+    class uploader,express,supabase,core supplied
     class sdk,db,powersync existing
 
-    click connector "./example-client/README.md" "Client connector setup"
+    click uploader "./example-client/README.md" "Reference uploader setup"
     click express "./backend/standalone/README.md" "Express backend setup"
     click supabase "./backend/supabase/README.md" "Supabase Edge Function setup"
     click core "./backend/shared/" "Shared core source"
 ```
 
-Both backends implement the [same write API contract](backend/shared/powersync-reference-write-api.openapi.yaml).
+Both backends implement the [same write endpoint contract](backend/shared/powersync-reference-write-endpoint.openapi.yaml).
 The shared core runs inside your chosen backend; it is not a separate service.
 
-You supply the database, PowerSync instance, app, and application-specific authorization, and you must copy a client connector into your app.
+You supply the database, PowerSync instance, app, and application-specific authorization, and you must copy a reference uploader into your app.
 
 ## Setup
 
@@ -120,15 +120,15 @@ Startup checks the database type, connection string, fatal-error policy, and ver
 
 ### 4. Connect your app
 
-Copy a client connector from [example-client](example-client/README.md) into your app and set its
-write API URL. Then pass its `upload` callback to `connect()`, together with an `Authenticator`:
+Copy a reference uploader from [example-client](example-client/README.md) into your app and set its
+write endpoint URL. Then pass its `upload` callback to `connect()`, together with an `Authenticator`:
 
 ```ts
-const connector = new PowersyncConnector({ authenticator });
-await db.connect({ powerSyncEndpoint, authenticator, upload: connector.upload });
+const uploader = new PowerSyncUploader({ authenticator });
+await db.connect({ powerSyncEndpoint, authenticator, upload: uploader.upload });
 ```
 
-- `authenticator`: supplies tokens for the PowerSync sync connection, and the connector uses it for
+- `authenticator`: supplies tokens for the PowerSync sync connection, and the uploader uses it for
   write requests too. If your app already syncs with PowerSync, keep your existing authentication and
   configure the Express backend to trust the same issuers; see [auth setup](docs/auth/setup.md).
 - `upload`: sends queued local transactions to `POST /api/data`.
@@ -183,7 +183,7 @@ conflict resolution approaches that can be implemented.
 
 ## API
 
-`backend/shared/powersync-reference-write-api.openapi.yaml` defines the write API (`POST /api/data`).
+`backend/shared/powersync-reference-write-endpoint.openapi.yaml` defines the write endpoint (`POST /api/data`).
 Both backends accept 1–50 transactions and process
 them in order, each in its own database transaction. Each returns one result per submitted
 transaction, including `not_attempted` for transactions after the stopping point.

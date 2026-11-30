@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend:
-    name: Backend and connector tests
+    name: Backend and uploader tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,7 +31,7 @@ jobs:
       - run: pnpm test
 
   example-client:
-    name: Type-check connectors against the PowerSync SDK
+    name: Type-check uploaders against the PowerSync SDK
     runs-on: ubuntu-latest
     defaults:
       run:
