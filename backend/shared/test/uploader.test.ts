@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('uuid', () => ({ v4: () => 'test-user' }));
 vi.mock('../../../example-client/src/library/powersync/OpenAPITransport', () => ({
-  AuthenticationError: class extends Error {},
+  AuthenticationError: class AuthenticationError extends Error {},
   createOpenAPIClient: () => ({ transport: {} })
 }));
-vi.mock('../../../example-client/src/library/powersync/DemoConnectorConfig', () => ({
+vi.mock('../../../example-client/src/library/powersync/DemoUploaderConfig', () => ({
   readDemoConfig: () => ({
     backendUrl: '',
     batching: { maxTransactions: 3, maxOperations: 100 }
@@ -13,23 +13,36 @@ vi.mock('../../../example-client/src/library/powersync/DemoConnectorConfig', () 
   DEFAULT_BATCHING_CONFIG: {}
 }));
 // Reference clients use their host application's dependencies and module resolution.
-const { WriteAPIClient } = await import(
-  new URL('../../../example-client/src/library/powersync/WriteAPIClient.ts', import.meta.url).href
+const { WriteEndpointClient } = await import(
+  new URL('../../../example-client/src/library/powersync/WriteEndpointClient.ts', import.meta.url).href
 );
-const splitPath = '../../../example-client/src/PowersyncConnector.ts';
-const singlePath = '../../../example-client/src/PowersyncConnector.singlefile.ts';
-const { PowersyncConnector: Split } = await import(new URL(splitPath, import.meta.url).href);
-const { PowersyncConnector: Single } = await import(new URL(singlePath, import.meta.url).href);
+const splitPath = '../../../example-client/src/PowerSyncUploader.ts';
+const singlePath = '../../../example-client/src/PowerSyncUploader.singlefile.ts';
+const { PowerSyncUploader: Split } = await import(new URL(splitPath, import.meta.url).href);
+const { PowerSyncUploader: Single } = await import(new URL(singlePath, import.meta.url).href);
+const { AuthenticationError } = await import(
+  new URL('../../../example-client/src/library/powersync/OpenAPITransport.ts', import.meta.url).href
+);
 
-beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => 'user' }));
+function stubAuthenticator() {
+  return {
+    resolveCredentials: vi.fn(async () => 'token'),
+    invalidateCredentials: vi.fn()
+  };
+}
 
-for (const [name, Connector] of [
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  vi.stubGlobal('localStorage', { getItem: () => 'user' });
+});
+
+for (const [name, Uploader] of [
   ['split', Split],
   ['single', Single]
 ] as const) {
-  describe(`${name} connector queue completion`, () => {
+  describe(`${name} uploader queue completion`, () => {
     async function upload(results: unknown[], decision: unknown = 'retain') {
-      const connector = new Connector();
+      const uploader = new Uploader({ authenticator: stubAuthenticator() });
       const hook = vi.fn(async () => {
         if (decision instanceof Error) throw decision;
         return decision;
@@ -46,11 +59,11 @@ for (const [name, Connector] of [
         }))
       }));
       // Mock transport and configuration while exercising serialization and result handling.
-      Object.assign(connector, {
+      Object.assign(uploader, {
         getBatchingConfig: () => ({ maxTransactions: 3, maxOperations: 100 }),
         onFatalTransaction: hook,
         getWriteClient: async () =>
-          new WriteAPIClient({
+          new WriteEndpointClient({
             transport: { postTransactionBatch: post },
             userId: 'user',
             clientId: 'client'
@@ -65,7 +78,7 @@ for (const [name, Connector] of [
       };
       let error: unknown;
       try {
-        await connector.uploadData(database as any);
+        await uploader.upload({ database: database as any });
       } catch (e) {
         error = e;
       }
@@ -131,3 +144,56 @@ for (const [name, Connector] of [
     });
   });
 }
+
+describe('write endpoint authentication failure', () => {
+  const database = (complete = vi.fn(async () => {})) => ({
+    complete,
+    db: {
+      getClientId: async () => 'client',
+      async *getCrudTransactions() {
+        yield { crud: [{ id: '1', table: 'items', op: 'PUT' }], complete };
+      }
+    }
+  });
+
+  it.each([
+    [
+      'split',
+      (uploader: any) =>
+        Object.assign(uploader, {
+          getWriteClient: async () =>
+            new WriteEndpointClient({
+              transport: {
+                postTransactionBatch: async () => {
+                  throw new AuthenticationError('Authentication failed (401)');
+                }
+              },
+              userId: 'user',
+              clientId: 'client'
+            })
+        }),
+      Split
+    ],
+    [
+      'single',
+      () =>
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () => new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 }))
+        ),
+      Single
+    ]
+  ] as const)(
+    '%s uploader invalidates credentials on 401 and keeps the transaction queued',
+    async (_, stub, Uploader) => {
+      const authenticator = stubAuthenticator();
+      const uploader = new Uploader({ authenticator });
+      stub(uploader);
+      const { complete, db } = database();
+
+      await expect(uploader.upload({ database: db as any })).rejects.toThrow();
+      expect(authenticator.invalidateCredentials).toHaveBeenCalledOnce();
+      expect(complete).not.toHaveBeenCalled();
+    }
+  );
+});

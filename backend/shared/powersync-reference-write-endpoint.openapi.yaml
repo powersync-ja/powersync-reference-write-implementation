@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: PowerSync Write API
-  description: Write API contract between the client connector and either the Express backend or the Supabase Edge Function.
+  title: PowerSync Write Endpoint
+  description: Write endpoint contract between the reference uploader and either the Express backend or the Supabase Edge Function.
   version: 1.0.0
 
 servers:
@@ -64,7 +64,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Bearer JWT authenticating the writer to the write API.
+      description: Bearer JWT authenticating the writer to the write endpoint.
 
   schemas:
     CrudTransaction:

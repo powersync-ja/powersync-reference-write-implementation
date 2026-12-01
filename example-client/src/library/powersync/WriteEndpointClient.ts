@@ -42,7 +42,7 @@ export interface TransactionBatchResponse {
   results: TransactionResponse[];
 }
 
-export interface WriteAPITransport {
+export interface WriteEndpointTransport {
   postTransactionBatch(body: TransactionBatch_API): Promise<TransactionBatchResponse>;
 }
 
@@ -64,17 +64,17 @@ export interface TransactionBatchResult {
   results: TransactionResult[];
 }
 
-export interface WriteAPIClientOptions {
-  transport: WriteAPITransport;
+export interface WriteEndpointClientOptions {
+  transport: WriteEndpointTransport;
   userId: string;
   clientId: string;
 }
 
-export interface IWriteAPIClient {
+export interface IWriteEndpointClient {
   processTransactionBatch(transactions: CrudTransaction[]): Promise<TransactionBatchResult>;
 }
 
-/** Converts an SDK transaction to the write API request format. */
+/** Converts an SDK transaction to the write endpoint request format. */
 const toApiTransaction = (transaction: CrudTransaction): CrudTransaction_API => ({
   crud: transaction.crud.map((op: SDKCrudEntry) => ({
     id: op.id,
@@ -105,8 +105,8 @@ const toResult = (response: TransactionResponse): TransactionResult => {
   return response;
 };
 
-export class WriteAPIClient implements IWriteAPIClient {
-  constructor(private options: WriteAPIClientOptions) {}
+export class WriteEndpointClient implements IWriteEndpointClient {
+  constructor(private options: WriteEndpointClientOptions) {}
 
   /**
    * Uploads complete transactions in one request. Both backends process them in order,

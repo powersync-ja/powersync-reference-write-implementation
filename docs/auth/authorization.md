@@ -20,7 +20,7 @@ export interface Authorizer {
 }
 ```
 
-`crud` contains the operations sent by the client connector. Its table names and `op_data` keys have
+`crud` contains the operations sent by the reference uploader. Its table names and `op_data` keys have
 already passed [identifier validation](../schema-mapping.md#identifier-validation); values have
 not, so pass them as query parameters, never interpolated into SQL. `auth` contains the verified
 token subject and claims: `{ sub, claims }`.
@@ -114,7 +114,7 @@ so standard Supabase policies using `auth.uid()` apply. See
   policies to the table owner too. Superusers and `BYPASSRLS` roles are still exempt.
 - **Enable RLS and write policies.** A table without `ENABLE ROW LEVEL SECURITY` ignores
   its policies. With RLS enabled and no matching policy, all access is denied.
-- **Cover every operation the connector issues.** PUT is an upsert, so it needs
+- **Cover every operation the uploader issues.** PUT is an upsert, so it needs
   `INSERT` and `UPDATE` policies. PATCH needs `UPDATE`, and DELETE needs `DELETE`.
   Include `WITH CHECK` so writes cannot assign rows to another user.
 - **Coming from PostgREST.** The Express backend sets the single JSON value that PostgREST v10 and

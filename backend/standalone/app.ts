@@ -31,7 +31,7 @@ app.use(express.json());
 
 app.use(
   OpenApiValidator.middleware({
-    apiSpec: path.join(__dirname, '../shared/powersync-reference-write-api.openapi.yaml'),
+    apiSpec: path.join(__dirname, '../shared/powersync-reference-write-endpoint.openapi.yaml'),
     validateRequests: true,
     validateResponses: false,
     // The health check is outside the OpenAPI contract.

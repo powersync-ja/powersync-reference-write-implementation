@@ -62,9 +62,9 @@ create policy "Owners manage their lists" on public.lists
 
 > [!WARNING]
 > A write that a policy or missing grant denies returns `retryable_error` for the whole
-> transaction. The client connector keeps it queued and retries, so a mistake in a policy or grant does not
+> transaction. The reference uploader keeps it queued and retries, so a mistake in a policy or grant does not
 > lose user writes, but it blocks that user's later uploads until the write succeeds. Have your
-> client connector's `uploadData` give up after a number of retries and dead-letter or discard the
+> copy of the uploader give up after a number of retries and dead-letter or discard the
 > transaction. The Express backend instead returns a fatal `UNAUTHORIZED` that stays queued; see
 > [error handling](../../docs/error-handling.md).
 >
@@ -124,8 +124,8 @@ A write with a signed-in user's access token returns `200` and one result per tr
 
 ## Connect a client
 
-Set the connector's backend base URL (`VITE_BACKEND_URL`, or `BACKEND_URL` in the single-file
-connector) to the function URL. The connector appends `/api/data`:
+Set the uploader's backend base URL (`VITE_BACKEND_URL`, or `BACKEND_URL` in the single-file
+uploader) to the function URL. The uploader appends `/api/data`:
 
 ```text
 https://<project-ref>.supabase.co/functions/v1/powersync-write
@@ -137,44 +137,27 @@ service-role tokens are rejected.
 Your PowerSync instance URL does not change, and your PowerSync instance must trust the same
 Supabase Auth tokens; see PowerSync's
 [Supabase Auth setup](https://docs.powersync.com/configuration/auth/supabase-auth). See
-[example-client](../../example-client/README.md) for the connector settings.
+[example-client](../../example-client/README.md) for the uploader settings.
 
-### Using Supabase Auth in the connector
+### Using Supabase Auth
 
-Pass your app's supabase-js client to the copied connector and read the session on every call.
-Do not keep the connector's token cache: supabase-js refreshes the session itself, and the cache
-is cleared only after a rejected write, so sync would keep receiving an expired token. In
-`PowersyncConnector.ts`, replace `fetchCredentials()`, `fetchAuthToken()`, and `getAuthToken()`:
+Use the Supabase authenticator from PowerSync's
+[Supabase examples](https://docs.powersync.com/configuration/app-backend/client-connection-examples#supabase).
+It gives the SDK the access token of the current Supabase session, in every PowerSync SDK. Pass it
+to both `connect()` and the uploader, so that sync and writes use the same token:
 
 ```ts
-constructor(private readonly supabase: SupabaseClient) {
-  // existing setup
-}
-
-async fetchCredentials() {
-  const session = await this.getSession();
-  return {
-    endpoint: this.config.powersyncUrl,
-    token: session.access_token,
-    expiresAt: session.expires_at ? new Date(session.expires_at * 1000) : undefined
-  };
-}
-
-private async getSession() {
-  const { data: { session }, error } = await this.supabase.auth.getSession();
-  if (!session || error) throw new Error('Not signed in to Supabase');
-  return session;
-}
-
-// Write requests call this through the transport.
-private async getAuthToken(): Promise<string> {
-  return (await this.getSession()).access_token;
-}
+const uploader = new PowerSyncUploader({ authenticator });
+await db.connect({ powerSyncEndpoint, authenticator, upload: uploader.upload });
 ```
 
-The single-file connector has the same methods; use `POWERSYNC_URL` instead of
-`this.config.powersyncUrl`. Remove the now-unused `_authToken` field, including its reset in
-`onTransportError()`. Uploads, batching, and error handling are unchanged.
+When the function rejects the token, the uploader calls the authenticator's
+`invalidateCredentials()`, so the next request uses the current session's token. For the full
+setup, see the Edge Function's
+[Connect Your App](https://docs.powersync.com/handling-writes/write-path/supabase-edge-function#connect-your-app)
+step in the PowerSync docs.
+
+Uploads, batching, and error handling are unchanged.
 
 ## Customize
 

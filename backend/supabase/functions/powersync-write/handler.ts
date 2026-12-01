@@ -8,7 +8,7 @@ import { fatalErrorHandler } from './fatal-error-handler.ts';
 import { mapper } from './mapper.ts';
 import { asAuthenticatedUser, permissionErrorsRetryable } from './rls.ts';
 
-/** Matches /<function-name>/api/data, so connectors use the function URL as their backend URL. */
+/** Matches /<function-name>/api/data, so uploaders use the function URL as their backend URL. */
 const DATA_PATH = /^\/[^/]+\/api\/data\/?$/;
 
 const message = (status: number, text: string) => Response.json({ message: text }, { status });

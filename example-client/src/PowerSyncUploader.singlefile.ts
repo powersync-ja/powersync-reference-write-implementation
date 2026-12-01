@@ -1,35 +1,30 @@
-// PowerSync Reference Write Implementation — single-file client connector
+// PowerSync Reference Write Implementation — single-file reference uploader
 //
 // Copy this file into your app to upload queued transactions with plain fetch.
-// It requires @powersync/web or @powersync/react-native >=1.26.0 for getCrudTransactions().
-// For the modular version, see PowersyncConnector.ts and library/powersync/.
+// It requires @powersync/web >=2.6.0 or @powersync/react-native >=2.4.0 for Authenticator and
+// MutationUploader. For the modular version, see PowerSyncUploader.ts and library/powersync/.
 //
-// Set BACKEND_URL, POWERSYNC_URL and AUTH_TOKEN below. Adjust the batch limits, request timeout,
-// and localStorage key as needed, or connect these constants to your application's configuration.
+// Set BACKEND_URL below. Adjust the batch limits, request timeout, and localStorage key as needed,
+// or connect these constants to your application's configuration.
 //
-// The default fetchCredentials() uses the fixed AUTH_TOKEN for sync and reuses it for writes.
-// The write API accepts tokens your PowerSync instance trusts. Replace fetchAuthToken() with your
-// identity provider's token retrieval. Sync and writes should identify the same user.
+// Pass the uploader's upload callback to connect(), together with your Authenticator:
+//
+//   const uploader = new PowerSyncUploader({ authenticator });
+//   await db.connect({ powerSyncEndpoint, authenticator, upload: uploader.upload });
+//
+// Write requests use the authenticator's token. The write endpoint accepts tokens your PowerSync
+// instance trusts. Sync and writes should identify the same user.
 //
 // Setup references:
-// https://docs.powersync.com/configuration/app-backend/client-side-integration#backend-connector
+// https://docs.powersync.com/configuration/app-backend/client-side-integration#mutation-uploader
 // See docs/auth/providers.md in this repository for Supabase and Clerk examples.
 
-import type { AbstractPowerSyncDatabase, CrudEntry, CrudTransaction, PowerSyncBackendConnector } from '@powersync/web';
+import type { Authenticator, CommonPowerSyncDatabase, CrudEntry, CrudTransaction, MutationUploader } from '@powersync/web';
 
 // Configuration
 
-/** Base URL of your write API, e.g. `http://localhost:6060` in local dev. */
+/** Base URL of your write endpoint, e.g. `http://localhost:6060` in local dev. */
 const BACKEND_URL = 'http://localhost:6060';
-
-/** Your PowerSync instance URL. */
-const POWERSYNC_URL = '';
-
-/**
- * Token for sync and writes, e.g. a session token copied from your auth provider. Replace
- * fetchAuthToken() with your provider's token retrieval instead of hardcoding one.
- */
-const AUTH_TOKEN = '';
 
 /** localStorage key used to persist the anonymous user id across reloads. */
 const USER_ID_STORAGE_KEY = 'ps_user_id';
@@ -40,31 +35,27 @@ const MAX_TRANSACTIONS_PER_BATCH = 1;
 /** Upper bound on total CRUD operations per upload request, regardless of transaction count. */
 const MAX_OPERATIONS_PER_BATCH = 1000;
 
-/** Abort a write API request that takes longer than this many milliseconds. */
+/** Abort a write endpoint request that takes longer than this many milliseconds. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
-// Connector implementation; supporting types and helpers follow the class.
+// Uploader implementation; supporting types and helpers follow the class.
 
-export class PowersyncConnector implements PowerSyncBackendConnector {
-  // Called by PowerSync to upload queued local changes to the write API.
-  async uploadData(database: AbstractPowerSyncDatabase): Promise<void> {
+export class PowerSyncUploader {
+  // Called by PowerSync to upload queued local changes to the write endpoint.
+  readonly upload: MutationUploader = ({ database }) => {
     const batching = this.getBatchingConfig();
     return this.uploadTransactionBatch(database, batching);
-  }
-
-  // Returns credentials for the PowerSync sync connection, reusing the write API token.
-  // The write API accepts tokens your PowerSync instance trusts. See docs/auth/providers.md.
-  async fetchCredentials() {
-    return {
-      endpoint: POWERSYNC_URL,
-      token: await this.getAuthToken()
-    };
-  }
+  };
 
   readonly userId: string;
-  private _authToken: string | null;
+  private readonly authenticator: Authenticator;
 
-  constructor() {
+  /**
+   * @param authenticator Supplies the bearer token for write endpoint requests. Pass the authenticator you
+   * use for sync, or a separate one if writes need a different token. See docs/auth/providers.md.
+   */
+  constructor({ authenticator }: { authenticator: Authenticator }) {
+    this.authenticator = authenticator;
     // Provide a crypto.randomUUID() polyfill or a platform UUID generator where unavailable,
     // including older React Native environments.
     let userId = localStorage.getItem(USER_ID_STORAGE_KEY);
@@ -73,26 +64,6 @@ export class PowersyncConnector implements PowerSyncBackendConnector {
       localStorage.setItem(USER_ID_STORAGE_KEY, userId);
     }
     this.userId = userId;
-    this._authToken = null;
-  }
-
-  // Replace with your auth provider's session token (e.g. Supabase `session.access_token`).
-  private async fetchAuthToken(): Promise<string> {
-    if (!AUTH_TOKEN) {
-      throw new Error('No auth token. Set AUTH_TOKEN or replace fetchAuthToken().');
-    }
-    return AUTH_TOKEN;
-  }
-
-  /**
-   * Returns the cached token shared by sync and write requests.
-   * Fetches a token on first use or after {@link onTransportError} clears the cache.
-   */
-  private async getAuthToken(): Promise<string> {
-    if (!this._authToken) {
-      this._authToken = await this.fetchAuthToken();
-    }
-    return this._authToken;
   }
 
   /**
@@ -121,7 +92,7 @@ export class PowersyncConnector implements PowerSyncBackendConnector {
   }
 
   /**
-   * Handles a write API `retryable_error` result. Waits for retryAfterMs, if supplied,
+   * Handles a write endpoint `retryable_error` result. Waits for retryAfterMs, if supplied,
    * then throws so PowerSync retains the transaction and retries the upload.
    * Overrides must also throw to keep the transaction queued.
    */
@@ -132,12 +103,13 @@ export class PowersyncConnector implements PowerSyncBackendConnector {
 
   /**
    * Handles network errors, timeouts, and non-2xx responses through {@link onRetryableError}.
-   * Clears the cached token on {@link AuthenticationError} so the next upload fetches a new one.
-   * Override to handle transport failures separately from write API retryable results.
+   * On {@link AuthenticationError}, calls the authenticator's `invalidateCredentials()` so the next
+   * upload gets a new token. Override to handle transport failures separately from write endpoint
+   * retryable results.
    */
   protected async onTransportError(error: unknown): Promise<never> {
     if (error instanceof AuthenticationError) {
-      this._authToken = null;
+      this.authenticator.invalidateCredentials?.();
     }
 
     const message = error instanceof Error ? error.message : String(error);
@@ -146,15 +118,15 @@ export class PowersyncConnector implements PowerSyncBackendConnector {
 
   /**
    * POST /api/data via plain fetch — no openapi-fetch, no generated client. Every non-2xx response
-   * the write API returns (400/401/500) is `{ message }` (see backend/shared/powersync-reference-write-api.openapi.yaml); 401/403 become
-   * an {@link AuthenticationError} so onTransportError can clear the cached token and retry.
+   * the write endpoint returns (400/401/500) is `{ message }` (see backend/shared/powersync-reference-write-endpoint.openapi.yaml); 401/403 become
+   * an {@link AuthenticationError} so onTransportError can invalidate the token and retry.
    */
   private async postTransactionBatch(body: TransactionBatchAPI): Promise<TransactionBatchResponseAPI> {
     const response = await fetch(`${BACKEND_URL}/api/data`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        Authorization: `Bearer ${await this.getAuthToken()}`
+        Authorization: `Bearer ${await this.authenticator.resolveCredentials({})}`
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -175,8 +147,8 @@ export class PowersyncConnector implements PowerSyncBackendConnector {
   }
 
   private async uploadTransactionBatch(
-    database: AbstractPowerSyncDatabase,
-    batching: ReturnType<PowersyncConnector['getBatchingConfig']>
+    database: CommonPowerSyncDatabase,
+    batching: ReturnType<PowerSyncUploader['getBatchingConfig']>
   ): Promise<void> {
     const batch: CrudTransaction[] = [];
     let operations = 0;
@@ -216,7 +188,7 @@ export class PowersyncConnector implements PowerSyncBackendConnector {
   }
 }
 
-// API types matching backend/shared/powersync-reference-write-api.openapi.yaml. Update these when the API contract changes;
+// API types matching backend/shared/powersync-reference-write-endpoint.openapi.yaml. Update these when the API contract changes;
 // this file does not use generated types.
 
 type CrudOp = 'PUT' | 'PATCH' | 'DELETE';
@@ -277,7 +249,7 @@ interface TransactionBatchResponseAPI {
   results: TransactionResponseAPI[];
 }
 
-/** `{ message }` — the shape of every non-2xx response the write API returns (400/401/500). */
+/** `{ message }` — the shape of every non-2xx response the write endpoint returns (400/401/500). */
 interface MessageResponseAPI {
   message: string;
 }
@@ -298,7 +270,7 @@ type ClientHandledFatalResult = Extract<TransactionResult, { status: 'fatal_erro
   requiresClientHandling: true;
 };
 
-/** Thrown when the write API rejects a request as unauthenticated/unauthorized (401/403). */
+/** Thrown when the write endpoint rejects a request as unauthenticated/unauthorized (401/403). */
 class AuthenticationError extends Error {
   constructor(message: string) {
     super(message);

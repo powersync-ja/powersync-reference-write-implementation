@@ -3,10 +3,14 @@
 Express backend settings that are specific to these providers. For everything else, see
 [auth setup](setup.md).
 
-In the client connector you copied, return the provider's token from the private `fetchAuthToken()`
-method, which supplies both writes and `fetchCredentials()` (sync). Provider SDKs manage their
-own sessions, so you can drop the demo token cache in `getAuthToken()`. If sync and
-writes use different tokens, both must carry the same user ID in `sub`.
+In your app, replace the demo `Authenticator` from the [example client](../../example-client/README.md#configure-and-connect)
+with one whose `resolveCredentials()` returns the provider's token. The uploader uses it for
+writes and PowerSync uses it for sync. For Supabase, use the Supabase authenticator from PowerSync's
+[Supabase examples](https://docs.powersync.com/configuration/app-backend/client-connection-examples#supabase).
+For how to cache the token, see
+[Authenticator](https://docs.powersync.com/configuration/app-backend/client-side-integration#authenticator)
+in the PowerSync docs. If sync and writes use different tokens, pass the uploader its own
+authenticator. Both tokens must carry the same user ID in `sub`.
 
 ## Supabase
 
@@ -29,7 +33,7 @@ Supabase users. It needs none of the Express backend's authentication settings.
 ## Clerk
 
 Clerk publishes a JWKS endpoint, so use `AUTH_MODE=env`. Which settings you need depends on the
-token you send to the write API.
+token you send to the write endpoint.
 
 **A [JWT template](https://clerk.com/docs/guides/sessions/jwt-templates) token** carries an
 `aud`, so one token can serve sync and writes. Set the template's `aud` as the audience:
@@ -56,5 +60,6 @@ AUTH_AUTHORIZED_PARTIES=http://localhost:5173,https://yourapp.com
 check, any token from your Clerk instance would be valid. Tokens with a missing or unlisted
 `azp` are rejected, so apps whose tokens omit it need a custom verifier.
 
-In the connector, `getAuthToken()` returns `clerk.session.getToken()` for session tokens and
-`fetchCredentials()` returns `getToken({ template: '<name>' })`.
+With session tokens for writes, use two authenticators: pass `connect()` one whose
+`resolveCredentials()` returns `clerk.session.getToken({ template: '<name>' })`, and pass the
+uploader one that returns `clerk.session.getToken()`. If you cache the tokens, give each authenticator its own cache.

@@ -47,7 +47,7 @@ Behaviour is the same on Postgres, MySQL, and MSSQL unless stated otherwise.
 
 ## Client visibility on conflicts
 
-Your app applies its writes locally first, then the client connector uploads them. After upload, the next sync from the source database replaces local state with whatever your selected backend committed.
+Your app applies its writes locally first, then the reference uploader uploads them. After upload, the next sync from the source database replaces local state with whatever your selected backend committed.
 
 A losing client's edit therefore appears to "revert" once sync catches up. There is no notification that a write was lost or overwritten due to conflict.
 
@@ -82,6 +82,6 @@ For collaborative documents, the page points to CRDTs.
 
 ### Applying them in both backends
 
-- **Metadata and previous values are dropped.** The write API accepts `metadata` and `previous_values` on each `CrudEntry`, but the mappers and persisters forward only `table`, `op`, `id` and `data`. Field-level LWW, delta detection and anything comparing against previous values need those passed through first.
+- **Metadata and previous values are dropped.** The write endpoint accepts `metadata` and `previous_values` on each `CrudEntry`, but the mappers and persisters forward only `table`, `op`, `id` and `data`. Field-level LWW, delta detection and anything comparing against previous values need those passed through first.
 - **Rejecting a write** (stale version, failed rule) maps to a `FatalOperationError`. See [error-handling.md](error-handling.md) for routing.
 - **Idempotency.** The PowerSync page recommends deduplicating by client and operation id. Both backends instead rely on `PUT`, `PATCH` and `DELETE` being naturally idempotent, so any strategy added here must keep retries of an already-committed transaction safe.
